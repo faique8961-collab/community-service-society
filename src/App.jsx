@@ -1,23 +1,24 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useParams, useLocation } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, Menu, X, Instagram, HeartHandshake, HandHeart, Users } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Menu, X, Instagram, Facebook, Linkedin, Youtube, HeartHandshake, HandHeart, Users } from 'lucide-react'
 import { society } from './data/content'
 import { supabase } from './lib/supabase'
 import { usePublishedEvents } from './hooks/usePublishedEvents'
+import { usePublishedGallery } from './hooks/usePublishedGallery'
 import { usePublishedAnnouncements } from './hooks/usePublishedAnnouncements'
 
 const Admin = lazy(() => import('./pages/Admin'))
 
-function Header() {
+function Header({ branding }) {
   const [open, setOpen] = useState(false)
   const links = [['Home', '/'], ['About', '/about'], ['Events', '/events'], ['Our Team', '/team'], ['Gallery', '/gallery']]
 
   return (
     <header className="site-header">
       <Link className="brand" to="/" aria-label="MCS Community Service Society home">
-        <img className="brand-society-logo" src="/images/branding/society-logo.webp" alt="MCS Community Service Society logo" onError={e => { e.currentTarget.style.display = 'none' }} />
-        <img className="brand-university-logo" src="/images/branding/university-logo.webp" alt="Military College of Signals logo" onError={e => { e.currentTarget.style.display = 'none' }} />
-        <span><strong>MCS COMMUNITY</strong><small>SERVICE SOCIETY</small></span>
+        {branding.societyLogoUrl && <img className="brand-society-logo" src={branding.societyLogoUrl} alt={`${branding.nameLine1} ${branding.nameLine2} logo`} onError={e => { e.currentTarget.style.display = 'none' }} />}
+        {branding.universityLogoUrl && <img className="brand-university-logo" src={branding.universityLogoUrl} alt="University logo" onError={e => { e.currentTarget.style.display = 'none' }} />}
+        <span><strong>{branding.nameLine1}</strong><small>{branding.nameLine2}</small></span>
       </Link>
       <nav className={open ? 'nav nav-open' : 'nav'}>
         {links.map(([name, path]) => (
@@ -32,23 +33,26 @@ function Header() {
   )
 }
 
-function Footer() {
+function Footer({ branding, social }) {
   return (
     <footer className="footer">
       <div className="footer-main">
         <Link className="brand footer-brand" to="/">
-          <img src="/images/branding/society-logo.webp" alt="MCS Community Service Society logo" />
-          <span><strong>MCS COMMUNITY</strong><small>SERVICE SOCIETY</small></span>
+          {branding.societyLogoUrl && <img src={branding.societyLogoUrl} alt={`${branding.nameLine1} ${branding.nameLine2} logo`} />}
+          <span><strong>{branding.nameLine1}</strong><small>{branding.nameLine2}</small></span>
         </Link>
-        <p>For people. With purpose.<br />Through service.</p>
+        <p>{branding.footerTaglineLine1}<br />{branding.footerTaglineLine2}</p>
         <div className="footer-social">
-          <a href="https://www.instagram.com/mcscommunityservice/" target="_blank" rel="noreferrer"><Instagram size={17} /> {society.handle}</a>
+          {social.instagramUrl && <a href={social.instagramUrl} target="_blank" rel="noreferrer"><Instagram size={17} /> {social.instagramHandle || 'Instagram'}</a>}
+          {social.facebookUrl && <a href={social.facebookUrl} target="_blank" rel="noreferrer"><Facebook size={17} /> Facebook</a>}
+          {social.linkedinUrl && <a href={social.linkedinUrl} target="_blank" rel="noreferrer"><Linkedin size={17} /> LinkedIn</a>}
+          {social.youtubeUrl && <a href={social.youtubeUrl} target="_blank" rel="noreferrer"><Youtube size={17} /> YouTube</a>}
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© {new Date().getFullYear()} MCS Community Service Society</span>
+        <span>© {new Date().getFullYear()} {branding.nameLine1} {branding.nameLine2}</span>
         <Link to="/">Back to home ↑</Link>
-        <span>EST. 2022 · MCS</span>
+        <span>{branding.footerEstablishment}</span>
       </div>
     </footer>
   )
@@ -114,24 +118,47 @@ function PublicAnnouncements({ announcements }) {
   )
 }
 
-function Home({ activities, loading, error, retry, announcements = [] }) {
+const DEFAULT_HOMEPAGE_SETTINGS = {
+  eyebrow: 'A student-led welfare initiative · Est. 2022',
+  titleLine1: 'Small acts.',
+  titleEmphasis: 'Lasting',
+  titleLine2: 'impact.',
+  description: 'We bring people together to make compassion practical — supporting vulnerable communities through service, generosity, and collective action.',
+  primaryCtaLabel: 'Explore our work',
+  primaryCtaUrl: '/events',
+  secondaryCtaLabel: 'Discover our story',
+  secondaryCtaUrl: '/about',
+  heroImageUrl: '/images/initiatives/clothing-drive-2026-3.jpg',
+  heroImageAlt: 'MCS volunteers at the 2026 clothing drive',
+  photoCaptionEyebrow: 'COMMUNITY IN ACTION · 2026',
+  photoCaptionTitle: 'Giving, together.',
+}
+
+function HomeAction({ href, className, children }) {
+  if (!href) return null
+  if (href.startsWith('/')) return <Link className={className} to={href}>{children}</Link>
+  return <a className={className} href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+}
+
+function Home({ activities, loading, error, retry, announcements = [], homepageSettings = DEFAULT_HOMEPAGE_SETTINGS, branding = DEFAULT_SITE_CONTENT.branding, about = DEFAULT_SITE_CONTENT.about }) {
+  const settings = { ...DEFAULT_HOMEPAGE_SETTINGS, ...(homepageSettings || {}) }
   return (
     <>
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow"><i /> A student-led welfare initiative · Est. 2022</span>
-          <h1>Small acts.<br /><em>Lasting</em> impact.</h1>
-          <p>We bring people together to make compassion practical — supporting vulnerable communities through service, generosity, and collective action.</p>
+          <span className="eyebrow"><i /> {settings.eyebrow}</span>
+          <h1>{settings.titleLine1}<br /><em>{settings.titleEmphasis}</em> {settings.titleLine2}</h1>
+          <p>{settings.description}</p>
           <div className="hero-actions">
-            <Link className="button button-red" to="/events">Explore our work <ArrowRight size={17} /></Link>
-            <Link className="text-link" to="/about">Discover our story <ArrowRight size={16} /></Link>
+            <HomeAction className="button button-red" href={settings.primaryCtaUrl}>{settings.primaryCtaLabel} <ArrowRight size={17} /></HomeAction>
+            <HomeAction className="text-link" href={settings.secondaryCtaUrl}>{settings.secondaryCtaLabel} <ArrowRight size={16} /></HomeAction>
           </div>
           <div className="hero-note"><span className="note-line" />For people. With purpose. Through service.</div>
         </div>
         <div className="hero-visual">
           <div className="hero-photo">
-            <img src="/images/initiatives/clothing-drive-2026-3.jpg" alt="MCS volunteers at the 2026 clothing drive" />
-            <div className="photo-caption"><span>COMMUNITY IN ACTION · 2026</span><strong>Giving, together.</strong></div>
+            <img src={settings.heroImageUrl} alt={settings.heroImageAlt} />
+            <div className="photo-caption"><span>{settings.photoCaptionEyebrow}</span><strong>{settings.photoCaptionTitle}</strong></div>
           </div>
           <div className="hero-stamp"><HeartHandshake size={25} /><span>Khidmat-e-Khalq</span></div>
           <div className="hero-side-label">MCS · COMMUNITY SERVICE SOCIETY</div>
@@ -142,12 +169,12 @@ function Home({ activities, loading, error, retry, announcements = [] }) {
 
       <section className="home-intro section-pad">
         <div className="home-intro-mark">
-          <img src="/images/branding/university-logo.webp" alt="Military College of Signals logo" />
-          <span>MILITARY COLLEGE OF SIGNALS · RAWALPINDI</span>
+          {branding.universityLogoUrl && <img src={branding.universityLogoUrl} alt="University logo" />}
+          <span>{branding.universityCaption}</span>
         </div>
         <div>
-          <SectionIntro kicker="Who we are" title={<>Service is not a moment.<br /><em>It is a commitment.</em></>} text={society.history} />
-          <Link className="inline-more" to="/about">More about the society <ArrowRight size={16} /></Link>
+          <SectionIntro kicker={about.homeIntroEyebrow} title={about.homeIntroTitle} text={about.historyText || society.history} />
+          <Link className="inline-more" to="/about">{about.homeIntroLinkLabel} <ArrowRight size={16} /></Link>
         </div>
       </section>
 
@@ -169,23 +196,23 @@ function Home({ activities, loading, error, retry, announcements = [] }) {
   )
 }
 
-function About() {
+function About({ about, branding }) {
   return (
     <>
-      <PageHero eyebrow="Our story" title={<>Rooted in service.<br /><em>Driven by compassion.</em></>} description="A student-led welfare initiative bringing the MCS community together through practical acts of care." />
+      <PageHero eyebrow={about.heroEyebrow} title={about.heroTitle} description={about.heroDescription} />
       <section className="about-page section-pad">
-        <div className="about-logo-panel"><img src="/images/branding/university-logo.webp" alt="Military College of Signals" /><span>ESTABLISHED 2022</span></div>
+        <div className="about-logo-panel">{branding.universityLogoUrl && <img src={branding.universityLogoUrl} alt="University" />}<span>ESTABLISHED 2022</span></div>
         <div>
-          <SectionIntro kicker="Our beginnings" title="A society built around service." text={society.history} />
-          <div className="mission-card"><span className="mission-icon"><HandHeart size={22} /></span><div><span className="eyebrow">Our mission</span><p>{society.mission}</p></div></div>
+          <SectionIntro kicker={about.historyEyebrow} title={about.historyTitle} text={about.historyText || society.history} />
+          <div className="mission-card"><span className="mission-icon"><HandHeart size={22} /></span><div><span className="eyebrow">Our mission</span><p>{about.mission || society.mission}</p></div></div>
         </div>
       </section>
       <section className="values-band">
-        <SectionIntro kicker="Our approach" title="Compassion, made practical." text="We focus on responding to real needs with thoughtful, collective action." />
+        <SectionIntro kicker={about.valuesEyebrow} title={about.valuesTitle} text={about.valuesDescription} />
         <div className="value-grid">
-          <div><HeartHandshake /><h3>Human dignity</h3><p>Supporting people with care, respect, and consideration.</p></div>
-          <div><Users /><h3>Collective effort</h3><p>Bringing students and the wider community together.</p></div>
-          <div><HandHeart /><h3>Meaningful service</h3><p>Turning good intentions into practical assistance.</p></div>
+          <div><HeartHandshake /><h3>{about.value1Title}</h3><p>{about.value1Description}</p></div>
+          <div><Users /><h3>{about.value2Title}</h3><p>{about.value2Description}</p></div>
+          <div><HandHeart /><h3>{about.value3Title}</h3><p>{about.value3Description}</p></div>
         </div>
       </section>
     </>
@@ -336,40 +363,59 @@ function Team() {
 }
 
 function Gallery({ activities, loading, error, retry }) {
-  const allImages = activities.flatMap(event => event.images.map(src => ({ src, title: event.title, ratio: event.imageSettings?.[src] || (src === event.images[0] ? event.coverImageAspectRatio : '4:3') })))
-  const uniqueImages = [...new Map(allImages.map(item => [item.src, item])).values()]
+  const { items: managedItems, loading: galleryLoading, error: galleryError, retry: retryGallery } = usePublishedGallery()
+  const eventImages = activities.flatMap(event => event.images.map(src => ({
+    src,
+    title: event.title,
+    description: '',
+    category: 'Events & initiatives',
+    ratio: event.imageSettings?.[src] || (src === event.images[0] ? event.coverImageAspectRatio : '4:3'),
+    source: 'event',
+  })))
+  const standaloneImages = managedItems.map(item => ({
+    src: item.image_url,
+    title: item.title || item.category || 'MCS Community Service Society',
+    description: item.description || '',
+    category: item.category || 'Gallery',
+    ratio: '4:3',
+    source: 'gallery',
+  }))
+  // A URL is displayed only once even if it is also attached to an event.
+  const uniqueImages = [...new Map([...eventImages, ...standaloneImages].map(item => [item.src, item])).values()]
+  const isLoading = loading || galleryLoading
+  const loadError = error || galleryError
 
   return (
     <>
       <PageHero eyebrow="Photo archive" title={<>Service, seen<br /><em>through our moments.</em></>} description="A selection of photographs from the society's initiatives, events, and community activities." />
       <section className="section-pad page-content">
-        {loading || error ? (
-          <ActivityState loading={loading} error={error} retry={retry} />
+        {isLoading || loadError ? (
+          <ActivityState loading={isLoading} error={loadError} retry={() => { retry(); retryGallery(); }} />
         ) : uniqueImages.length ? (
-          <div className="gallery-grid">{uniqueImages.map(item => <figure key={item.src}><img src={item.src} alt={item.title} style={{ aspectRatio: item.ratio.replace(':', ' / '), height: 'auto', objectFit: 'cover' }} /><figcaption>{item.title}</figcaption></figure>)}</div>
+          <div className="gallery-grid">{uniqueImages.map(item => <figure key={item.src}><img src={item.src} alt={item.title} style={{ aspectRatio: item.ratio.replace(':', ' / '), height: 'auto', objectFit: 'cover' }} /><figcaption>{item.title}{item.description ? ` — ${item.description}` : ''}</figcaption></figure>)}</div>
         ) : (
-          <ActivityState emptyText="There are no published activity photographs yet." />
+          <ActivityState emptyText="There are no published photographs yet." />
         )}
       </section>
     </>
   )
 }
-
-function GetInvolved() {
-  const referencePhone = '+92 300 000 0000'
-  const phoneLink = 'tel:+923000000000'
+function GetInvolved({ contact, social }) {
+  const presidentPhoneLink = contact.presidentPhone ? `tel:${contact.presidentPhone.replace(/[^+0-9]/g, '')}` : null
+  const secretaryPhoneLink = contact.generalSecretaryPhone ? `tel:${contact.generalSecretaryPhone.replace(/[^+0-9]/g, '')}` : null
 
   return (
     <>
-      <PageHero eyebrow="Be part of something meaningful" title={<>Good grows when<br /><em>we grow it together.</em></>} description="Interested in volunteering, contributing, or collaborating? Get in touch with the MCS Community Service Society." />
+      <PageHero eyebrow={contact.heroEyebrow} title={contact.heroTitle} description={contact.heroDescription} />
       <section className="section-pad volunteer-page">
         <div className="volunteer-intro">
-          <SectionIntro kicker="Volunteer with us" title="Your time can make a difference." text="Follow our official Instagram page for announcements and opportunities, or contact the society's President or General Secretary for volunteer enquiries." />
-          <a className="button button-red" href="https://www.instagram.com/mcscommunityservice/" target="_blank" rel="noreferrer"><Instagram size={17} /> {society.handle} <ArrowUpRight size={16} /></a>
+          <SectionIntro kicker={contact.introEyebrow} title={contact.introTitle} text={contact.introDescription} />
+          {social.instagramUrl && <a className="button button-red" href={social.instagramUrl} target="_blank" rel="noreferrer"><Instagram size={17} /> {social.instagramHandle || 'Instagram'} <ArrowUpRight size={16} /></a>}
         </div>
         <div className="contact-card-grid">
-          <article className="contact-card"><span className="eyebrow">Contact the President</span><h3>Omer Nadeem</h3><a href={phoneLink}>{referencePhone}</a><small>Temporary reference number — replace with the official contact before publishing.</small></article>
-          <article className="contact-card"><span className="eyebrow">Contact the General Secretary</span><h3>Hanya Yousaf</h3><a href={phoneLink}>{referencePhone}</a><small>Temporary reference number — replace with the official contact before publishing.</small></article>
+          <article className="contact-card"><span className="eyebrow">Contact the President</span><h3>{contact.presidentName}</h3>{contact.presidentPhone && <a href={presidentPhoneLink}>{contact.presidentPhone}</a>}</article>
+          <article className="contact-card"><span className="eyebrow">Contact the General Secretary</span><h3>{contact.generalSecretaryName}</h3>{contact.generalSecretaryPhone && <a href={secretaryPhoneLink}>{contact.generalSecretaryPhone}</a>}</article>
+          {(contact.publicEmail || contact.publicAddress) && <article className="contact-card"><span className="eyebrow">General enquiries</span>{contact.publicEmail && <a href={`mailto:${contact.publicEmail}`}>{contact.publicEmail}</a>}{contact.publicAddress && <p>{contact.publicAddress}</p>}</article>}
         </div>
       </section>
     </>
@@ -395,10 +441,49 @@ function NotFound() {
   return <PageHero eyebrow="404" title="Page not found" description="The page you're looking for doesn't exist or may have moved." />
 }
 
+const DEFAULT_SITE_CONTENT = {
+  about: { heroEyebrow: 'Our story', heroTitle: 'Rooted in service. Driven by compassion.', heroDescription: 'A student-led welfare initiative bringing the MCS community together through practical acts of care.', historyEyebrow: 'Our beginnings', historyTitle: 'A society built around service.', historyText: '', mission: '', homeIntroEyebrow: 'Who we are', homeIntroTitle: 'Service is not a moment. It is a commitment.', homeIntroLinkLabel: 'More about the society', valuesEyebrow: 'Our approach', valuesTitle: 'Compassion, made practical.', valuesDescription: 'We focus on responding to real needs with thoughtful, collective action.', value1Title: 'Human dignity', value1Description: 'Supporting people with care, respect, and consideration.', value2Title: 'Collective effort', value2Description: 'Bringing students and the wider community together.', value3Title: 'Meaningful service', value3Description: 'Turning good intentions into practical assistance.' },
+  contact: { heroEyebrow: 'Be part of something meaningful', heroTitle: 'Good grows when we grow it together.', heroDescription: 'Interested in volunteering, contributing, or collaborating? Get in touch with the MCS Community Service Society.', introEyebrow: 'Volunteer with us', introTitle: 'Your time can make a difference.', introDescription: 'Follow our social media for announcements and opportunities, or contact the society\'s representatives for volunteer enquiries.', publicEmail: '', publicAddress: '', presidentName: 'Omer Nadeem', presidentPhone: '', generalSecretaryName: 'Hanya Yousaf', generalSecretaryPhone: '' },
+  social: { instagramUrl: 'https://www.instagram.com/mcscommunityservice/', instagramHandle: '@mcscommunityservice', facebookUrl: '', linkedinUrl: '', youtubeUrl: '' },
+  branding: { nameLine1: 'MCS COMMUNITY', nameLine2: 'SERVICE SOCIETY', societyLogoUrl: '/images/branding/society-logo.webp', universityLogoUrl: '/images/branding/university-logo.webp', footerTaglineLine1: 'For people. With purpose.', footerTaglineLine2: 'Through service.', footerEstablishment: 'EST. 2022 · MCS', universityCaption: 'MILITARY COLLEGE OF SIGNALS · RAWALPINDI' },
+}
+
 function AppShell() {
   const { pathname } = useLocation()
   const { events: activities, loading, error, retry } = usePublishedEvents()
   const { announcements } = usePublishedAnnouncements()
+  const [homepageSettings, setHomepageSettings] = useState(DEFAULT_HOMEPAGE_SETTINGS)
+  const [siteContent, setSiteContent] = useState(DEFAULT_SITE_CONTENT)
+
+  useEffect(() => {
+    let mounted = true
+    async function loadHomepageSettings() {
+      if (!supabase) return
+      const { data, error: settingsError } = await supabase
+        .from('site_settings')
+        .select('key,value')
+        .in('key', ['homepage', 'site_content'])
+        .eq('is_public', true)
+      if (!mounted) return
+      if (settingsError) {
+        console.warn('Could not load public website settings; using built-in defaults:', settingsError.message)
+        return
+      }
+      const records = Object.fromEntries((data || []).map(row => [row.key, row.value || {}]))
+      if (records.homepage && typeof records.homepage === 'object' && !Array.isArray(records.homepage)) {
+        setHomepageSettings({ ...DEFAULT_HOMEPAGE_SETTINGS, ...records.homepage })
+      }
+      const saved = records.site_content || {}
+      setSiteContent({
+        about: { ...DEFAULT_SITE_CONTENT.about, ...(saved.about || {}) },
+        contact: { ...DEFAULT_SITE_CONTENT.contact, ...(saved.contact || {}) },
+        social: { ...DEFAULT_SITE_CONTENT.social, ...(saved.social || {}) },
+        branding: { ...DEFAULT_SITE_CONTENT.branding, ...(saved.branding || {}) },
+      })
+    }
+    loadHomepageSettings()
+    return () => { mounted = false }
+  }, [])
 
   // Reset the scroll position whenever the user navigates to a new page.
   useEffect(() => {
@@ -407,20 +492,20 @@ function AppShell() {
 
   return (
     <>
-      <Header />
+      <Header branding={siteContent.branding} />
       <main>
         <Routes>
-          <Route path="/" element={<Home activities={activities} loading={loading} error={error} retry={retry} announcements={announcements} />} />
-          <Route path="/about" element={<About />} />
+          <Route path="/" element={<Home activities={activities} loading={loading} error={error} retry={retry} announcements={announcements} homepageSettings={homepageSettings} branding={siteContent.branding} about={siteContent.about} />} />
+          <Route path="/about" element={<About about={siteContent.about} branding={siteContent.branding} />} />
           <Route path="/events" element={<EventsPage activities={activities} loading={loading} error={error} retry={retry} />} />
           <Route path="/events/:id" element={<EventDetail activities={activities} loading={loading} error={error} retry={retry} />} />
           <Route path="/team" element={<Team />} />
           <Route path="/gallery" element={<Gallery activities={activities} loading={loading} error={error} retry={retry} />} />
-          <Route path="/get-involved" element={<GetInvolved />} />
+          <Route path="/get-involved" element={<GetInvolved contact={siteContent.contact} social={siteContent.social} />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-      <Footer />
+      <Footer branding={siteContent.branding} social={siteContent.social} />
     </>
   )
 }

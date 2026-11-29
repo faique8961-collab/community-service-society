@@ -14,7 +14,6 @@ import {
   Users,
   Images,
   Megaphone,
-  Inbox,
   Settings,
   Plus,
   ArrowUpRight,
@@ -24,6 +23,9 @@ import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import EventsManager from "../components/admin/EventsManager";
 import TeamManager from "../components/admin/TeamManager";
 import AnnouncementsManager from "../components/admin/AnnouncementsManager";
+import GalleryManager from "../components/admin/GalleryManager";
+import SiteSettingsManager from "../components/admin/SiteSettingsManager";
+import SecurityManager from "../components/admin/SecurityManager";
 // ---------------------------------------------
 // ADMIN DASHBOARD
 // ---------------------------------------------
@@ -34,20 +36,26 @@ const navigation = [
   { id: "team", label: "Our Team", icon: Users },
   { id: "gallery", label: "Gallery", icon: Images },
   { id: "announcements", label: "Announcements", icon: Megaphone },
-  { id: "enquiries", label: "Enquiries", icon: Inbox },
-  { id: "settings", label: "Site Settings", icon: Settings },
+
 ];
 
 const ADMIN_SECTION_STORAGE_KEY = "mcs-css-admin-active-section-v1";
 
-function Dashboard({ profile, onLogout }) {
+function Dashboard({ profile, userId, onLogout }) {
   const [activeSection, setActiveSection] = useState(() => {
     try {
-      return window.localStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || "overview";
+      const saved = window.localStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || "overview";
+      return ["overview", "events", "team", "gallery", "announcements"].includes(saved) ? saved : "overview";
     } catch {
       return "overview";
     }
   });
+
+  useEffect(() => {
+    if (profile.role !== "super_admin" && ["settings", "security"].includes(activeSection)) {
+      setActiveSection("overview");
+    }
+  }, [profile.role, activeSection]);
 
   useEffect(() => {
     try {
@@ -60,7 +68,6 @@ function Dashboard({ profile, onLogout }) {
     events: null,
     team: null,
     gallery: null,
-    enquiries: null,
   });
 
   const [countsLoading, setCountsLoading] = useState(true);
@@ -73,7 +80,6 @@ function Dashboard({ profile, onLogout }) {
         ["events", "events"],
         ["team_members", "team"],
         ["gallery_items", "gallery"],
-        ["enquiries", "enquiries"],
       ];
 
       const results = await Promise.all(
@@ -121,18 +127,16 @@ function Dashboard({ profile, onLogout }) {
       section: "gallery",
       description: "Manage photographs",
     },
-    {
-      label: "Enquiries",
-      value: counts.enquiries,
-      icon: Inbox,
-      section: "enquiries",
-      description: "Review submissions",
-    },
   ];
 
-  const activeItem = navigation.find(
-    (item) => item.id === activeSection
-  );
+  const visibleNavigation = [
+    ...navigation,
+    ...(profile.role === "super_admin" ? [
+      { id: "settings", label: "Site Settings", icon: Settings },
+      { id: "security", label: "Security & Administration", icon: ShieldCheck },
+    ] : []),
+  ];
+  const activeItem = visibleNavigation.find((item) => item.id === activeSection);
 
   return (
     <div className="min-h-screen bg-[#f7f6f2] text-[#252a26]">
@@ -177,7 +181,7 @@ function Dashboard({ profile, onLogout }) {
           </p>
 
           <nav className="space-y-1">
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const Icon = item.icon;
               const active = activeSection === item.id;
 
@@ -225,7 +229,7 @@ function Dashboard({ profile, onLogout }) {
           {/* Mobile navigation */}
           <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-2 md:hidden">
             <Menu size={18} className="shrink-0 text-[#929991]" />
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const Icon = item.icon;
 
               return (
@@ -262,7 +266,7 @@ function Dashboard({ profile, onLogout }) {
 
                 <div className="flex items-center gap-2 rounded-lg border border-[#deded7] bg-white px-3 py-2 text-xs font-semibold text-[#68716b]">
                   <ShieldCheck size={15} className="text-[#a52d36]" />
-                  Signed in as Super Admin
+                  Signed in as {profile.role.replace("_", " ")}
                 </div>
               </div>
 
@@ -280,7 +284,7 @@ function Dashboard({ profile, onLogout }) {
                   )}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {stats.map((stat) => {
                     const Icon = stat.icon;
 
@@ -403,6 +407,12 @@ function Dashboard({ profile, onLogout }) {
   <TeamManager />
 ) : activeSection === "announcements" ? (
   <AnnouncementsManager />
+) : activeSection === "gallery" ? (
+  <GalleryManager />
+) : activeSection === "settings" && profile.role === "super_admin" ? (
+  <SiteSettingsManager />
+) : activeSection === "security" && profile.role === "super_admin" ? (
+  <SecurityManager currentUserId={userId} />
 ) : (
   <section className="rounded-xl border border-[#e5e2da] bg-white p-8 shadow-sm">
     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f8e9e9] text-[#a52d36]">
@@ -454,6 +464,9 @@ export default function Admin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(() => new URLSearchParams(window.location.search).get("setup") === "1");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
 
   useEffect(() => {
     if (!supabase) {
@@ -549,6 +562,30 @@ export default function Admin() {
     setPassword("");
   }
 
+  async function handleSetPassword(event) {
+    event.preventDefault();
+    setError("");
+    if (newPassword.length < 8) {
+      setError("Choose a password with at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError("The passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+    if (updateError) {
+      setError(updateError.message);
+    } else {
+      setSetupRequired(false);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    setSubmitting(false);
+  }
+
   async function handleLogout() {
     setError("");
     const { error } = await supabase.auth.signOut();
@@ -606,8 +643,32 @@ export default function Admin() {
     );
   }
 
+  if (session && profile && setupRequired) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f7f6f2] px-5 py-12">
+        <form onSubmit={handleSetPassword} className="w-full max-w-md rounded-xl border border-[#e1e3da] bg-white p-8 shadow-sm">
+          <ShieldCheck size={30} className="text-[#a52d36]" />
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#829084]">Administrator invitation</p>
+          <h1 className="mt-2 text-2xl font-bold text-[#252a26]">Set your password</h1>
+          <p className="mt-3 text-sm leading-6 text-[#737c74]">Your invitation has been accepted. Create a password to use for future administrator sign-ins.</p>
+          <label className="mt-6 block text-sm font-semibold">New password
+            <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} className={`${inputClass} mt-2`}/>
+          </label>
+          <label className="mt-4 block text-sm font-semibold">Confirm password
+            <input type="password" required minLength={8} autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} className={`${inputClass} mt-2`}/>
+          </label>
+          {error && <div className="mt-4 rounded-lg bg-[#fdf0ef] p-3 text-sm text-[#a52d36]">{error}</div>}
+          <button type="submit" disabled={submitting} className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-[#a52d36] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">
+            {submitting ? <LoaderCircle size={17} className="animate-spin"/> : <LockKeyhole size={16}/>}
+            {submitting ? "Saving password..." : "Save password"}
+          </button>
+        </form>
+      </main>
+    );
+  }
+
   if (session && profile) {
-    return <Dashboard profile={profile} onLogout={handleLogout} />;
+    return <Dashboard profile={profile} userId={session.user.id} onLogout={handleLogout} />;
   }
 
   return (
