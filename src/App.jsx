@@ -136,7 +136,7 @@ const DEFAULT_HOMEPAGE_SETTINGS = {
 
 function HomeAction({ href, className, children }) {
   if (!href) return null
-  if (href.startsWith('/')) return <Link className={className} to={href}>{children}</Link>
+  if (href.startsWith('/') && !href.startsWith('//')) return <Link className={className} to={href}>{children}</Link>
   return <a className={className} href={href} target="_blank" rel="noopener noreferrer">{children}</a>
 }
 
@@ -223,7 +223,7 @@ function EventCard({ event }) {
   return (
     <article className="event-card">
       <Link to={`/events/${event.id}`} className="event-image" style={event.images?.[0] ? { aspectRatio: (event.imageSettings?.[event.images[0]] || event.coverImageAspectRatio || '4:3').replace(':', ' / '), height: 'auto' } : undefined}>
-        {event.images?.[0] ? <img src={event.images[0]} alt={event.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div className="empty-photo">Photo coming soon</div>}
+        {event.images?.[0] ? <img src={event.images[0]} alt={event.title} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div className="empty-photo">Photo coming soon</div>}
         {event.date && <span>{event.date}</span>}
       </Link>
       <div className="event-card-copy">
@@ -270,7 +270,7 @@ function EventDetail({ activities, loading, error, retry }) {
       <PageHero eyebrow={eyebrow} title={event.title} description={event.description || event.summary || 'An activity by the MCS Community Service Society.'} />
       <section className="section-pad">
         <div className="detail-gallery event-detail-gallery">
-          {event.images?.length ? event.images.map(src => <img key={src} src={src} alt={`${event.title} photograph`} style={{ aspectRatio: (event.imageSettings?.[src] || (src === event.images[0] ? event.coverImageAspectRatio : '4:3')).replace(':', ' / '), height: 'auto', objectFit: 'cover' }} />) : <div className="empty-photo">Photographs for this activity will be added here.</div>}
+          {event.images?.length ? event.images.map(src => <img key={src} src={src} loading="lazy" decoding="async" alt={`${event.title} photograph`} style={{ aspectRatio: (event.imageSettings?.[src] || (src === event.images[0] ? event.coverImageAspectRatio : '4:3')).replace(':', ' / '), height: 'auto', objectFit: 'cover' }} />) : <div className="empty-photo">Photographs for this activity will be added here.</div>}
         </div>
         <Link className="inline-more" to="/events">← Back to events & initiatives</Link>
       </section>
@@ -289,7 +289,7 @@ function PersonCard({ person, index, featured = false }) {
         )}
         <span className="person-index">{String(index + 1).padStart(2, '0')}</span>
       </div>
-      <div className="person-details"><span className="person-role">{person.position}</span><h3>{person.name}</h3>{person.bio && <p>{person.bio}</p>}</div>
+      <div className="person-details"><span className="person-role">{person.position || ""}</span><h3>{person.name}</h3>{person.bio && <p>{person.bio}</p>}</div>
     </article>
   )
 }
@@ -331,13 +331,14 @@ function Team() {
     return () => { mounted = false }
   }, [])
 
-  const president = members.filter(person => person.position.trim().toLowerCase() === 'president')
-  const vicePresidents = members.filter(person => person.position.trim().toLowerCase() === 'vice president')
-  const generalSecretaries = members.filter(person => person.position.trim().toLowerCase() === 'general secretary')
-  const jointSecretaries = members.filter(person => person.position.trim().toLowerCase().startsWith('joint secretary'))
-  const eventSecretaries = members.filter(person => person.position.trim().toLowerCase() === 'secretary events')
-  const mediaSecretaries = members.filter(person => person.position.toLowerCase().includes('media'))
-  const financeSecretaries = members.filter(person => person.position.trim().toLowerCase() === 'secretary finance')
+  const safePos = person => (person.position || '').trim().toLowerCase()
+  const president = members.filter(person => safePos(person) === 'president')
+  const vicePresidents = members.filter(person => safePos(person) === 'vice president')
+  const generalSecretaries = members.filter(person => safePos(person) === 'general secretary')
+  const jointSecretaries = members.filter(person => safePos(person).startsWith('joint secretary'))
+  const eventSecretaries = members.filter(person => safePos(person) === 'secretary events')
+  const mediaSecretaries = members.filter(person => safePos(person).includes('media'))
+  const financeSecretaries = members.filter(person => safePos(person) === 'secretary finance')
   const groupedIds = new Set([...president, ...vicePresidents, ...generalSecretaries, ...jointSecretaries, ...eventSecretaries, ...mediaSecretaries, ...financeSecretaries].map(person => person.id))
   const otherMembers = members.filter(person => !groupedIds.has(person.id))
   const indexOf = person => members.findIndex(member => member.id === person?.id)
@@ -392,7 +393,7 @@ function Gallery({ activities, loading, error, retry }) {
         {isLoading || loadError ? (
           <ActivityState loading={isLoading} error={loadError} retry={() => { retry(); retryGallery(); }} />
         ) : uniqueImages.length ? (
-          <div className="gallery-grid">{uniqueImages.map(item => <figure key={item.src}><img src={item.src} alt={item.title} style={{ aspectRatio: item.ratio.replace(':', ' / '), height: 'auto', objectFit: 'cover' }} /><figcaption>{item.title}{item.description ? ` — ${item.description}` : ''}</figcaption></figure>)}</div>
+          <div className="gallery-grid">{uniqueImages.map(item => <figure key={item.src}><img loading="lazy" decoding="async" src={item.src} alt={item.title} style={{ aspectRatio: item.ratio.replace(':', ' / '), height: 'auto', objectFit: 'cover' }} /><figcaption>{item.title}{item.description ? ` — ${item.description}` : ''}</figcaption></figure>)}</div>
         ) : (
           <ActivityState emptyText="There are no published photographs yet." />
         )}

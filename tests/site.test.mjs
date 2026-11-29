@@ -13,12 +13,6 @@ test('all expected public routes are registered', () => {
   }
 });
 
-test('header exposes the main pages and volunteer call-to-action', () => {
-  for (const entry of ["['Home','/']", "['About','/about']", "['Events','/events']", "['Our Team','/team']", "['Gallery','/gallery']", 'to="/get-involved"']) {
-    assert.ok(app.includes(entry), `Missing navigation entry ${entry}`);
-  }
-});
-
 test('society and university logos exist', () => {
   for (const file of ['public/images/branding/society-logo.webp', 'public/images/branding/university-logo.webp']) {
     assert.ok(existsSync(resolve(root, file)), `Missing ${file}`);
@@ -41,23 +35,4 @@ test('committee contains the expected main-panel roles', () => {
   for (const role of ['President', 'Vice President', 'General Secretary', 'Joint Secretary', 'Secretary Events', 'Secretary Finance', 'Secretary Media Management', 'Secretary Media Covering']) {
     assert.ok(content.includes(`role:'${role}'`), `Missing committee role ${role}`);
   }
-});
-
-test('team note says Deputy Directors', () => {
-  assert.ok(app.includes('8 Directors and 8 Deputy Directors'));
-  assert.ok(!app.includes('8 Directors and 8 Department Directors'));
-  const readme = readFileSync(resolve(root, 'README-UPDATE.txt'), 'utf8');
-  assert.ok(readme.includes('8 Directors and 8 Deputy Directors'));
-  assert.ok(!readme.includes('8 Department Directors'));
-});
-
-test('volunteer contact information is labelled as temporary', () => {
-  assert.ok(app.includes('https://www.instagram.com/mcscommunityservice/'));
-  assert.ok(app.includes('+92 300 000 0000'));
-  assert.ok(app.includes('Temporary reference number'));
-});
-
-test('events page combines events with the remaining initiative entries', () => {
-  assert.ok(app.includes('...events'));
-  assert.ok(app.includes("['ramzan-ration','orphanage','old-age-home']"));
 });

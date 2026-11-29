@@ -45,7 +45,7 @@ function Dashboard({ profile, userId, onLogout }) {
   const [activeSection, setActiveSection] = useState(() => {
     try {
       const saved = window.localStorage.getItem(ADMIN_SECTION_STORAGE_KEY) || "overview";
-      return ["overview", "events", "team", "gallery", "announcements"].includes(saved) ? saved : "overview";
+      return ["overview", "events", "team", "gallery", "announcements", "settings", "security"].includes(saved) ? saved : "overview";
     } catch {
       return "overview";
     }
@@ -490,14 +490,17 @@ export default function Admin() {
 
     checkSession();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
-        if (mounted) {
-          setSession(newSession);
-          setProfile(null);
-        }
+  const { data: listener } = supabase.auth.onAuthStateChange(
+  (event, newSession) => {
+    if (mounted) {
+      setSession(newSession);
+
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || !newSession) {
+        setProfile(null);
       }
-    );
+    }
+  }
+);
 
     return () => {
       mounted = false;
